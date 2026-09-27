@@ -58,10 +58,27 @@ CREATE TABLE IF NOT EXISTS profile (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   height_cm REAL,
   age INTEGER,
+  birth_date TEXT,
   sex TEXT,
   activity REAL,
   goal_weight REAL,
-  rate_pct REAL
+  rate_pct REAL,
+  objective TEXT
+);
+
+-- Configuración del plan alimentario. Es una sola fuente para la pantalla de
+-- Plan y para los cálculos: las porciones no quedan repetidas en React.
+CREATE TABLE IF NOT EXISTS nutrition_plan (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  chicken_daily_g REAL NOT NULL DEFAULT 1000,
+  chicken_serving_g REAL NOT NULL DEFAULT 599,
+  chicken_weight_basis TEXT NOT NULL DEFAULT 'raw',
+  ham_slices REAL NOT NULL DEFAULT 3,
+  breakfast_eggs REAL NOT NULL DEFAULT 1,
+  beverage TEXT NOT NULL DEFAULT 'Agua o soda',
+  added_fat TEXT NOT NULL DEFAULT 'Sin aceite',
+  seasoning TEXT NOT NULL DEFAULT 'Limón y sal marina',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS habits (
@@ -165,6 +182,51 @@ const agregarColumna = (tabla, columna, definicion) => {
 
 agregarColumna('exercises', 'primary_muscles', 'TEXT');
 agregarColumna('exercises', 'secondary_muscles', 'TEXT');
+agregarColumna('profile', 'birth_date', 'TEXT');
+agregarColumna('profile', 'objective', 'TEXT');
+
+// Datos personales y del plan recibidos el 2026-09-27. La migración queda
+// registrada para no volver a pisar cambios hechos luego desde la interfaz.
+db.exec(`
+CREATE TABLE IF NOT EXISTS app_migrations (
+  key TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+`);
+
+const PERSONAL_PLAN_MIGRATION = '2026-09-27-personal-plan';
+if (!db.prepare('SELECT 1 FROM app_migrations WHERE key = ?').get(PERSONAL_PLAN_MIGRATION)) {
+  const applyPersonalPlan = db.transaction(() => {
+    db.prepare(`
+      INSERT INTO profile (id, height_cm, age, birth_date, activity, rate_pct, objective)
+      VALUES (1, 180, 29, '1996-12-14', NULL, 0.5, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        height_cm = 180,
+        age = 29,
+        birth_date = '1996-12-14',
+        goal_weight = NULL,
+        objective = excluded.objective
+    `).run('Recomposición corporal (pérdida de grasa) y desinflamación');
+
+    db.prepare(`
+      INSERT INTO weight_entries (date, weight) VALUES ('2026-09-27', 99.6)
+      ON CONFLICT(date) DO UPDATE SET weight = excluded.weight
+    `).run();
+
+    // Se guardan literalmente los dos datos recibidos. Como 599 g por comida
+    // no coincide con 1 kg diario, la pantalla lo marca para confirmación.
+    db.prepare(`
+      INSERT INTO nutrition_plan (
+        id, chicken_daily_g, chicken_serving_g, chicken_weight_basis,
+        ham_slices, breakfast_eggs, beverage, added_fat, seasoning
+      ) VALUES (1, 1000, 599, 'raw', 3, 1, 'Agua o soda', 'Sin aceite', 'Limón y sal marina')
+      ON CONFLICT(id) DO NOTHING
+    `).run();
+
+    db.prepare('INSERT INTO app_migrations (key) VALUES (?)').run(PERSONAL_PLAN_MIGRATION);
+  });
+  applyPersonalPlan();
+}
 
 // Porción y macros de cada comida. Hasta ahora un registro era nombre + kcal,
 // y con eso no se puede decir nada sobre la calidad del déficit: 1730 kcal con

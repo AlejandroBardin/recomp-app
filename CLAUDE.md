@@ -86,6 +86,10 @@ siguiente y "Hoy" aparecía vacío.
   ejercicio, misiones, peso, XP, ansiedad) + sección expandible en Progreso.
 - **Hoy** mejorado: racha y XP del día en el header, barra de calorías netas
   vs objetivo con margen/exceso.
+- **Plan alimentario**: perfil con fecha de nacimiento y objetivo, porciones
+  persistidas en `nutrition_plan`, cálculos compartidos en
+  `backend/src/plan-alimentacion.js` y catálogo visual de 11 suplementos con
+  23 imágenes. API: `GET/PUT /api/nutrition-plan`.
 
 **Ideas pendientes (por orden de valor):**
 - PWA instalable (ícono en el teléfono, offline).

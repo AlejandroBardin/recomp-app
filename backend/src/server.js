@@ -5,6 +5,7 @@ const fs = require('fs');
 const db = require('./db');
 const { buscarAlimentos } = require('./openfoodfacts');
 const { ALIMENTOS_BASE } = require('./alimentos-base');
+const { buildNutritionPlan } = require('./plan-alimentacion');
 const { hoy, ahora, ahoraCompleto, restarDias } = require('./fecha');
 const { MUSCLES, MUSCLE_KEYS, esMusculoValido } = require('./musculos');
 const {
@@ -570,30 +571,96 @@ app.delete('/api/weights/:id', (req, res) => {
 });
 
 // ---------- Perfil ----------
+function edadDesdeNacimiento(birthDate, referenceDate = todayStr()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate || '')) return null;
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [ry, rm, rd] = referenceDate.split('-').map(Number);
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age--;
+  return age >= 0 && age < 130 ? age : null;
+}
+
+function perfilPublico(profile) {
+  if (!profile) return null;
+  return {
+    ...profile,
+    calculated_age: edadDesdeNacimiento(profile.birth_date) ?? profile.age ?? null
+  };
+}
+
 app.get('/api/profile', (req, res) => {
-  res.json(db.prepare('SELECT * FROM profile WHERE id = 1').get() || null);
+  res.json(perfilPublico(db.prepare('SELECT * FROM profile WHERE id = 1').get() || null));
 });
 
 app.put('/api/profile', (req, res) => {
-  const { height_cm, age, sex, activity, goal_weight, rate_pct } = req.body;
+  const actual = db.prepare('SELECT * FROM profile WHERE id = 1').get() || {};
+  const { height_cm, age, birth_date, sex, activity, goal_weight, rate_pct, objective } = req.body;
   // ritmo de pérdida: entre 0.25% y 1% del peso corporal por semana, nunca más
-  const rate = Math.min(Math.max(Number(rate_pct) || 0.75, 0.25), 1);
+  const rate = Math.min(Math.max(Number(rate_pct ?? actual.rate_pct) || 0.75, 0.25), 1);
+  const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(birth_date || '') ? birth_date : (actual.birth_date || null);
+  const calculatedAge = edadDesdeNacimiento(birthDate);
   db.prepare(`
-    INSERT INTO profile (id, height_cm, age, sex, activity, goal_weight, rate_pct)
-    VALUES (1, ?, ?, ?, ?, ?, ?)
+    INSERT INTO profile (id, height_cm, age, birth_date, sex, activity, goal_weight, rate_pct, objective)
+    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
-      height_cm = excluded.height_cm, age = excluded.age, sex = excluded.sex,
-      activity = excluded.activity, goal_weight = excluded.goal_weight, rate_pct = excluded.rate_pct
-  `).run(Number(height_cm) || null, Number(age) || null, sex || null, Number(activity) || null,
-         Number(goal_weight) || null, rate);
-  res.json(db.prepare('SELECT * FROM profile WHERE id = 1').get());
+      height_cm = excluded.height_cm, age = excluded.age, birth_date = excluded.birth_date,
+      sex = excluded.sex, activity = excluded.activity, goal_weight = excluded.goal_weight,
+      rate_pct = excluded.rate_pct, objective = excluded.objective
+  `).run(
+    Number(height_cm ?? actual.height_cm) || null,
+    calculatedAge ?? (Number(age ?? actual.age) || null),
+    birthDate,
+    sex ?? actual.sex ?? null,
+    Number(activity ?? actual.activity) || null,
+    goal_weight === '' ? null : (Number(goal_weight ?? actual.goal_weight) || null),
+    rate,
+    String(objective ?? actual.objective ?? '').trim() || null
+  );
+  res.json(perfilPublico(db.prepare('SELECT * FROM profile WHERE id = 1').get()));
+});
+
+// ---------- Plan alimentario ----------
+const planSettings = () => db.prepare('SELECT * FROM nutrition_plan WHERE id = 1').get();
+
+app.get('/api/nutrition-plan', (req, res) => {
+  const settings = planSettings();
+  const profile = db.prepare('SELECT * FROM profile WHERE id = 1').get() || null;
+  res.json(buildNutritionPlan(settings, profile, latestWeight()));
+});
+
+app.put('/api/nutrition-plan', (req, res) => {
+  const actual = planSettings();
+  const positive = (value, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : fallback;
+  };
+  const basis = req.body.chicken_weight_basis === 'cooked' ? 'cooked' : 'raw';
+  db.prepare(`
+    UPDATE nutrition_plan SET
+      chicken_daily_g = ?, chicken_serving_g = ?, chicken_weight_basis = ?,
+      ham_slices = ?, breakfast_eggs = ?, beverage = ?, added_fat = ?,
+      seasoning = ?, updated_at = datetime('now','localtime')
+    WHERE id = 1
+  `).run(
+    positive(req.body.chicken_daily_g, actual.chicken_daily_g),
+    positive(req.body.chicken_serving_g, actual.chicken_serving_g),
+    basis,
+    positive(req.body.ham_slices, actual.ham_slices),
+    positive(req.body.breakfast_eggs, actual.breakfast_eggs),
+    String(req.body.beverage ?? actual.beverage).trim() || actual.beverage,
+    String(req.body.added_fat ?? actual.added_fat).trim() || actual.added_fat,
+    String(req.body.seasoning ?? actual.seasoning).trim() || actual.seasoning
+  );
+  const profile = db.prepare('SELECT * FROM profile WHERE id = 1').get() || null;
+  res.json(buildNutritionPlan(planSettings(), profile, latestWeight()));
 });
 
 // ---------- Cálculos (Mifflin-St Jeor) ----------
 function computeTargets(profile, weight) {
-  if (!profile || !weight || !profile.height_cm || !profile.age || !profile.sex || !profile.activity) return null;
+  const age = edadDesdeNacimiento(profile?.birth_date) ?? profile?.age;
+  if (!profile || !weight || !profile.height_cm || !age || !profile.sex || !profile.activity) return null;
   const sexTerm = profile.sex === 'F' ? -161 : 5;
-  const bmr = 10 * weight + 6.25 * profile.height_cm - 5 * profile.age + sexTerm;
+  const bmr = 10 * weight + 6.25 * profile.height_cm - 5 * age + sexTerm;
   const tdee = bmr * profile.activity;
   const rate = Math.min(Math.max(profile.rate_pct || 0.75, 0.25), 1);
   const weeklyLossKg = weight * rate / 100;
@@ -656,7 +723,7 @@ app.get('/api/summary', (req, res) => {
     burned: Math.round(burned),
     net: Math.round(consumed - burned),
     weight,
-    profile,
+    profile: perfilPublico(profile),
     targets,
     macros,
     // Gramos por kg de peso: es la forma en que se leen los macros en
@@ -680,7 +747,8 @@ const KCAL_PER_KG_FAT = 7700;
 app.get('/api/energy', (req, res) => {
   const days = Math.min(Number(req.query.days) || 30, 90);
   const profile = db.prepare('SELECT * FROM profile WHERE id = 1').get();
-  if (!profile || !profile.height_cm || !profile.age || !profile.sex || !profile.activity) {
+  const age = edadDesdeNacimiento(profile?.birth_date) ?? profile?.age;
+  if (!profile || !profile.height_cm || !age || !profile.sex || !profile.activity) {
     return res.json({ available: false });
   }
   const since = restarDias(days);
@@ -707,7 +775,7 @@ app.get('/api/energy', (req, res) => {
   const rows = foodByDate.sort((a, b) => a.date.localeCompare(b.date)).map((f) => {
     const weight = weightAt(f.date);
     if (!weight) return null;
-    const bmr = 10 * weight + 6.25 * profile.height_cm - 5 * profile.age + sexTerm;
+    const bmr = 10 * weight + 6.25 * profile.height_cm - 5 * age + sexTerm;
     const tdee = Math.round(bmr * profile.activity);
     const burned = Math.round(burnedByDate[f.date] || 0);
     const consumed = Math.round(f.c);

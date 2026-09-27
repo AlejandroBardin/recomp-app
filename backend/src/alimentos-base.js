@@ -16,6 +16,7 @@
 
 const ALIMENTOS = [
   // ---------- Carnes y pescados ----------
+  { n: 'Pechuga de pollo (cruda)', kcal: 120, p: 22.5, g: 2.6, c: 0, f: 0 },
   { n: 'Pechuga de pollo (cocida)', kcal: 165, p: 31, g: 3.6, c: 0, f: 0 },
   { n: 'Pata muslo de pollo (cocida, sin piel)', kcal: 209, p: 26, g: 10.9, c: 0, f: 0 },
   { n: 'Carne picada magra (cocida)', kcal: 215, p: 26, g: 12, c: 0, f: 0 },

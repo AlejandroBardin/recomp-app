@@ -217,10 +217,12 @@ export default function Progress() {
       setForm({
         height_cm: p?.height_cm ?? '',
         age: p?.age ?? '',
+        birth_date: p?.birth_date ?? '',
         sex: p?.sex ?? 'M',
         activity: p?.activity ?? 1.375,
         goal_weight: p?.goal_weight ?? '',
-        rate_pct: p?.rate_pct ?? 0.75
+        rate_pct: p?.rate_pct ?? 0.75,
+        objective: p?.objective ?? ''
       });
     });
     api.get('/api/summary').then(setSummary).catch(() => {});
@@ -432,8 +434,8 @@ export default function Progress() {
                 <input type="number" inputMode="numeric" min="100" value={form.height_cm} onChange={set('height_cm')} />
               </label>
               <label>
-                Edad
-                <input type="number" inputMode="numeric" min="10" value={form.age} onChange={set('age')} />
+                Fecha de nacimiento
+                <input type="date" value={form.birth_date} onChange={set('birth_date')} />
               </label>
               <label>
                 Sexo
@@ -443,6 +445,13 @@ export default function Progress() {
                 </select>
               </label>
             </div>
+            <p className="muted">
+              Edad calculada: {profile?.calculated_age ?? form.age ?? '—'} años.
+            </p>
+            <label>
+              Objetivo
+              <textarea rows="2" value={form.objective} onChange={set('objective')} />
+            </label>
             <label>
               Nivel de actividad general
               <select value={form.activity} onChange={set('activity')}>

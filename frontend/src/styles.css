@@ -115,7 +115,7 @@ h2 { font-size: 1rem; font-weight: 600; color: var(--ink-2); }
 .tile-hint { font-size: 0.72rem; color: var(--ink-2); }
 
 /* ---------- Formularios ---------- */
-input, select {
+input, select, textarea {
   font-family: inherit;
   font-size: 1rem;
   color: var(--ink);
@@ -126,7 +126,8 @@ input, select {
   width: 100%;
   min-height: 44px;
 }
-input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+textarea { resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 label { font-size: 0.8rem; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
 
 .row { display: flex; gap: 8px; align-items: flex-end; }
@@ -237,6 +238,55 @@ button.ghost.active { border-color: var(--accent); color: var(--accent); }
   border-radius: 999px;
   padding: 1px 8px;
   white-space: nowrap;
+}
+
+/* ---------- Plan alimentario y suplementos ---------- */
+.plan-hero h2 { color: var(--ink); font-size: 1.05rem; margin-top: 2px; }
+.plan-form { display: flex; flex-direction: column; gap: 10px; }
+.plan-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.meal-option { display: flex; flex-direction: column; gap: 3px; padding: 10px 0; border-top: 1px solid var(--grid); }
+.meal-option:first-of-type { border-top: 0; padding-top: 0; }
+.meal-option > span { font-size: 0.8rem; color: var(--ink-2); }
+.plan-macros { font-weight: 650; color: var(--ink) !important; margin-top: 3px; }
+.plan-missing { color: #a45f00 !important; }
+.plan-warning { border: 1px solid #dba13b; }
+.plan-missing-list { padding-left: 20px; color: var(--ink-2); font-size: 0.8rem; }
+.plan-total-grid { margin: 10px 0; }
+.plan-micro-card { margin-bottom: 12px; }
+.plan-micro-card summary { cursor: pointer; font-size: .85rem; font-weight: 650; }
+.plan-micro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.plan-micro-grid > div { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--grid); font-size: .78rem; }
+.plan-micro-grid span { color: var(--ink-2); }
+.plan-micro-grid strong { white-space: nowrap; }
+.supplements-stack { gap: 14px; }
+.supplement-card { padding: 0; overflow: hidden; }
+.supp-image-btn { position: relative; width: 100%; height: 230px; border: 0; background: #fff; cursor: zoom-in; }
+.supp-image-btn img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.supp-image-btn span { position: absolute; right: 10px; bottom: 10px; color: #111; background: rgba(255,255,255,.9); border: 1px solid rgba(0,0,0,.15); border-radius: 999px; padding: 5px 10px; font-size: .72rem; font-weight: 650; }
+.supp-copy { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.supp-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.supp-title-row h3 { font-size: 1rem; }
+.supp-dose { color: var(--accent); font-size: .9rem; }
+.supp-facts { padding-left: 18px; color: var(--ink-2); font-size: .8rem; }
+.supp-modal { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.82); padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; }
+.supp-modal-card { width: min(760px, 100%); max-height: 96dvh; background: var(--surface); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.supp-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; }
+.supp-modal-head > div { display: flex; flex-direction: column; min-width: 0; }
+.supp-modal-head span { color: var(--muted); font-size: .75rem; }
+.supp-close { border: 0; background: none; color: var(--ink); font-size: 1.8rem; line-height: 1; padding: 6px; cursor: pointer; }
+.supp-modal-image-wrap { min-height: 0; flex: 1; position: relative; background: #fff; display: flex; align-items: center; justify-content: center; }
+.supp-modal-image-wrap img { max-width: 100%; max-height: calc(96dvh - 112px); object-fit: contain; }
+.supp-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 42px; height: 52px; border: 0; border-radius: 10px; color: #111; background: rgba(255,255,255,.88); font-size: 2rem; cursor: pointer; }
+.supp-arrow.left { left: 8px; }
+.supp-arrow.right { right: 8px; }
+.supp-dots { display: flex; justify-content: center; gap: 7px; padding: 10px; }
+.supp-dots button { width: 8px; height: 8px; border-radius: 50%; border: 0; background: var(--axis); padding: 0; cursor: pointer; }
+.supp-dots button.active { background: var(--accent); }
+
+@media (min-width: 700px) {
+  .app, .bottom-nav { max-width: 760px; }
+  .supplement-card { display: grid; grid-template-columns: 260px 1fr; }
+  .supp-image-btn { height: 100%; min-height: 280px; }
 }
 
 /* ---------- Patrones (barras por hora) ---------- */

@@ -36,7 +36,7 @@ backend/
   src/seed.js     datos de ejemplo (idempotente: solo carga si no hay datos)
   data/recomp.db  la base de datos (se crea sola; backupeá este archivo)
 frontend/
-  src/views/      Héroe · Hoy · Ejercicio · Comida · Progreso (con historial)
+  src/views/      Héroe · Hoy · Ejercicio · Comida · Plan · Progreso (con historial)
   src/components/ WeightChart · Avatar · AnxietyFlow (botón SOS global)
 ```
 
@@ -63,6 +63,18 @@ para que un total bajo de proteína no se confunda con un registro incompleto.
 
 El formulario está tanto en **Hoy** (fecha de hoy) como en **Comida** (la fecha
 que estés mirando), así se puede completar un día que quedó sin cargar.
+
+## Plan alimentario y suplementos
+
+La pestaña **Plan** reutiliza el mismo catálogo nutricional que el registro de
+comidas. Las porciones de pollo, jamón y huevo se guardan en SQLite y el backend
+devuelve los subtotales; React solo los presenta. Distingue pollo pesado crudo
+o cocido y avisa si las porciones no coinciden con el total diario declarado.
+
+Incluye los 11 suplementos del protocolo, sus datos de etiqueta, horario y una
+galería de 23 imágenes con navegación dentro de cada producto. El subtotal
+mantiene separados proteína vegetal, colágeno y mezcla aminoacídica para no
+presentarlos como si fueran equivalentes.
 
 ## Catálogo de ejercicios
 
@@ -111,5 +123,5 @@ queda en el puerto 3001) — útil para probar la imagen localmente.
 ## Pendiente
 
 - Macros en el historial día por día (`/api/days`) y en el acumulado de 30 días.
-- Registro de suplementos y protocolos con duración (dosis, horario, día N de M).
+- Seguimiento del protocolo por día (tomado/no tomado, duración y día N de M).
 - Panel de volumen de entrenamiento (series × reps × peso corporal).

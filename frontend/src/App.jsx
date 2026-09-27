@@ -4,6 +4,7 @@ import Exercises from './views/Exercises.jsx';
 import Foods from './views/Foods.jsx';
 import Progress from './views/Progress.jsx';
 import Hero from './views/Hero.jsx';
+import Plan from './views/Plan.jsx';
 import AnxietyFlow from './components/AnxietyFlow.jsx';
 
 const ICONS = {
@@ -28,6 +29,11 @@ const ICONS = {
       <path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v4M9 3v4M16 3c-1.5 1.5-2 3.5-2 6h4v12" />
     </svg>
   ),
+  plan: (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3h12v18H6z" /><path d="M9 7h6M9 11h6M9 15h4" />
+    </svg>
+  ),
   progreso: (
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 19h16" /><path d="M5 15l4-4 3 3 6-6" />
@@ -40,6 +46,7 @@ const TABS = [
   { id: 'hoy', label: 'Hoy', View: Today },
   { id: 'ejercicio', label: 'Ejercicio', View: Exercises },
   { id: 'comida', label: 'Comida', View: Foods },
+  { id: 'plan', label: 'Plan', View: Plan },
   { id: 'progreso', label: 'Progreso', View: Progress }
 ];
 
