@@ -47,17 +47,20 @@ XP). Se pueden crear misiones propias vía `POST /api/habits` y desactivar con
 
 ### Fallback de imágenes (por qué "no se ve" un render)
 
-El avatar busca el archivo exacto de su tier. Si no existe:
+El avatar lee `frontend/public/avatar/manifest.json` (lo genera
+`npm run avatar:manifest`) y elige el tier más alto disponible sin pasarse del
+que corresponde:
 
 1. **Cuerpo:** baja al tier anterior hasta encontrar uno (`body-02` →
    `body-01` → `body-00`). Si no hay ninguno, dibuja el héroe SVG de
    placeholder (que también evoluciona: adelgaza, mejora la ropa, gana aura
    y alas).
-2. **Equipo / Espíritu / Accesorios:** si el archivo no existe, la capa
-   simplemente no se muestra.
+2. **Equipo / Espíritu / Accesorios:** si el archivo no está en el manifest,
+   la capa simplemente no se muestra.
 
-O sea: con solo `body-00.png` en la carpeta, el avatar real se ve siempre,
-en cualquier tier.
+Con el manifest vacío (el estado del repo) no hay requests 404 y el SVG es el
+avatar. Con solo `body-00.png` + el manifest regenerado, el avatar real se ve
+siempre, en cualquier tier.
 
 ## 2. Cómo agregar una imagen nueva
 
