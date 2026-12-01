@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest an idea or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      description: Describe the situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Food
+        - Workout
+        - Weight / progress
+        - Gamification / avatar
+        - Anxiety centre
+        - Data / export
+        - PWA / UI
+        - Docs / tooling
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Project principles
+      options:
+        - label: It keeps data local (no telemetry, no third-party trackers)
+        - label: It works for a single user without accounts
