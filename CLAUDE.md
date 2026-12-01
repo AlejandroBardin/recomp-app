@@ -38,7 +38,25 @@ first, en español rioplatense (vos/tuteo), tono neutro y sin culpa.
   `4.png`→body-03...). El script borra solo textos/artefactos sueltos.
 - Los PNGs crudos de la raíz **no se versionan** (solo los procesados).
 
-## Estado actual (última sesión: 2026-07-13)
+## Estado actual (última sesión: 2026-12-01)
+
+**Preparación open source (2026-12-01):**
+- Se quitaron los renders personales del avatar (`body-00..05.png`). El repo
+  ahora es neutro: usa el héroe SVG y un `manifest.json` opcional. Para agregar
+  renders propios: `cd frontend && npm run avatar:manifest`.
+- Tests de integración de la API (`backend/test/api.test.js`, `npm test`) y CI
+  en `.github/workflows/ci.yml`.
+- Export/import JSON completo (`GET /api/export`, `POST /api/import?mode=replace`)
+  con UI en **Progreso → Datos**.
+- PWA instalable: `manifest.webmanifest`, `sw.js`, iconos en `public/icons/`.
+- Licencia MIT, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, ROADMAP y README en
+  inglés (con sección en español).
+- Vite 8 y dependencias sin vulnerabilidades (`npm audit` limpio).
+- El árbol de git todavía conserva los PNG viejos en el historial: para
+  borrarlos de verdad hace falta reescribir historia + force push (decisión del
+  autor).
+
+**Estado previo (2026-07-13):**
 
 **Hecho y en producción (commits hasta `ee025b5`):**
 - App base completa: registro de comidas (con autocompletado y flag "fuera de
@@ -66,9 +84,14 @@ first, en español rioplatense (vos/tuteo), tono neutro y sin culpa.
 
 ## Convenciones del proyecto
 
-- Comentarios y UI en español; commits estilo `feat:` en español.
+- UI en español; código, identificadores y docs técnicas en inglés. Commits
+  estilo `feat:` en español.
 - Sin frameworks de CSS ni librerías extra: SVG/CSS a mano.
+- Sin telemetría ni trackers: la app es local-first y los datos viven en SQLite.
+- **Nunca versionar datos personales**: ni fotos de cuerpo, ni DBs, ni exports,
+  ni capturas con pesos reales. Solo datos de ejemplo.
 - Los deletes de registros siempre revierten su XP asociada
   (`xp_events` por `source` + `ref_id`).
-- Verificar con: build de Vite + probar endpoints contra una DB temporal
-  (`DB_PATH=... PORT=3199 node src/server.js`), nunca contra la DB real.
+- Verificar con: `cd backend && npm test` y `cd frontend && npm run build`.
+  Los tests levantan el server con una DB temporal; nunca tocan la real.
+- Si tocás el avatar, regenerá el índice: `cd frontend && npm run avatar:manifest`.

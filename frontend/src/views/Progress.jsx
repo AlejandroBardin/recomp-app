@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, todayStr, fmtDate } from '../api.js';
 import WeightChart from '../components/WeightChart.jsx';
+import DataCard from '../components/DataCard.jsx';
 
 const ACTIVITY_LEVELS = [
   { value: 1.2, label: 'Sedentario (poco o nada de ejercicio)' },
@@ -15,6 +16,73 @@ const RATES = [
   { value: 0.75, label: '0.75% por semana' },
   { value: 1, label: '1% por semana (máximo razonable)' }
 ];
+
+// Patrón horario de ansiedad: los picos suelen ser más útiles que el total.
+function AnxietyPattern({ stats }) {
+  if (!stats) return null;
+  const total = stats.total || 0;
+  const hours = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    count: stats.byHour?.find((entry) => entry.hour === hour)?.count || 0
+  }));
+  const max = Math.max(1, ...hours.map((entry) => entry.count));
+  const peak = hours.reduce((best, entry) => (entry.count > best.count ? entry : best), hours[0]);
+  const resistedPct = total ? Math.round(((stats.resisted || 0) / total) * 100) : 0;
+
+  return (
+    <div className="card">
+      <h2>Ansiedad (últimos 30 días)</h2>
+      {total === 0 ? (
+        <p className="muted">
+          Todavía no registraste episodios. Cuando aparezca uno, usá el botón SOS: respirar,
+          elegir una acción y registrarlo ya suma XP.
+        </p>
+      ) : (
+        <>
+          <div className="tile-grid">
+            <div className="tile">
+              <span className="tile-label">Episodios</span>
+              <span className="tile-value">{total}</span>
+              <span className="tile-hint">registrados</span>
+            </div>
+            <div className="tile">
+              <span className="tile-label">Impulsos superados</span>
+              <span className="tile-value">{resistedPct}%</span>
+              <span className="tile-hint">
+                {stats.resisted || 0} de {total}
+              </span>
+            </div>
+            <div className="tile">
+              <span className="tile-label">Hora pico</span>
+              <span className="tile-value">{peak.hour} h</span>
+              <span className="tile-hint">{peak.count} episodios</span>
+            </div>
+          </div>
+          <div
+            className="hour-bars"
+            role="img"
+            aria-label={`Episodios por hora del día. El pico es a las ${peak.hour}.`}
+          >
+            {hours.map((entry) => (
+              <div
+                key={entry.hour}
+                className={`hour-bar ${entry.count === max && entry.count > 0 ? 'hot' : ''}`}
+                style={{ height: `${Math.max(3, (entry.count / max) * 100)}%` }}
+                title={`${entry.hour}:00 · ${entry.count}`}
+              />
+            ))}
+          </div>
+          <div className="hour-labels">
+            <span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span>
+          </div>
+          <p className="note">
+            Saber a qué hora aparece te deja preparar la acción antes: agua, caminar o respirar.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
 
 function DayHistory({ days }) {
   const [open, setOpen] = useState(null);
@@ -110,6 +178,7 @@ export default function Progress() {
   const [summary, setSummary] = useState(null);
   const [weights, setWeights] = useState([]);
   const [energy, setEnergy] = useState(null);
+  const [anxiety, setAnxiety] = useState(null);
   const [days, setDays] = useState([]);
   const [form, setForm] = useState(null);
   const [newWeight, setNewWeight] = useState('');
@@ -131,6 +200,7 @@ export default function Progress() {
     api.get('/api/summary').then(setSummary).catch(() => {});
     api.get('/api/weights').then(setWeights).catch(() => {});
     api.get('/api/energy?days=30').then(setEnergy).catch(() => {});
+    api.get('/api/anxiety?days=30').then(setAnxiety).catch(() => {});
     api.get('/api/days?limit=60').then(setDays).catch(() => {});
   }, []);
 
@@ -309,6 +379,8 @@ export default function Progress() {
         </div>
       ) : null}
 
+      <AnxietyPattern stats={anxiety?.stats} />
+
       <DayHistory days={days} />
 
       <form className="card" onSubmit={saveProfile}>
@@ -365,6 +437,8 @@ export default function Progress() {
           </>
         ) : null}
       </form>
+
+      <DataCard onImported={refresh} />
     </>
   );
 }

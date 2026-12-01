@@ -30,6 +30,18 @@ export default function WeightChart({ entries, goal }) {
   const points = entries.map((e, i) => ({ cx: x(xs[i]), cy: y(ys[i]), ...e }));
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
 
+  // Promedio móvil de 7 días: suaviza el ruido de agua/glucógeno para que la
+  // tendencia no dependa de un día puntual. Se calcula por fecha, no por índice.
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const average = entries.map((entry, i) => {
+    const windowEntries = entries.filter((_, j) => xs[j] <= xs[i] && xs[j] >= xs[i] - WEEK_MS);
+    const mean = windowEntries.reduce((sum, item) => sum + item.weight, 0) / windowEntries.length;
+    return { cx: x(xs[i]), cy: y(mean), mean };
+  });
+  const averagePath = average
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`)
+    .join(' ');
+
   // 4 líneas de grilla horizontales
   const ticks = Array.from({ length: 4 }, (_, i) => yMin + ((yMax - yMin) * (i + 1)) / 5);
 
@@ -97,6 +109,20 @@ export default function WeightChart({ entries, goal }) {
           </g>
         ) : null}
 
+        {/* promedio móvil 7 días (debajo de la serie real) */}
+        {entries.length >= 4 ? (
+          <path
+            d={averagePath}
+            fill="none"
+            stroke="var(--muted)"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
+        ) : null}
+
         {/* serie */}
         <path d={path} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
 
@@ -105,6 +131,14 @@ export default function WeightChart({ entries, goal }) {
           <g>
             <line x1={hover.cx} x2={hover.cx} y1={P.top} y2={H - P.bottom} stroke="var(--axis)" strokeWidth="1" />
             <circle cx={hover.cx} cy={hover.cy} r="4" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+            <circle
+              cx={average[hoverIdx].cx}
+              cy={average[hoverIdx].cy}
+              r="3"
+              fill="var(--muted)"
+              stroke="var(--surface)"
+              strokeWidth="1.5"
+            />
           </g>
         ) : null}
 
@@ -123,7 +157,17 @@ export default function WeightChart({ entries, goal }) {
           style={{ left: `${(hover.cx / W) * 100}%`, top: `${(hover.cy / H) * 100}%` }}
         >
           <strong>{hover.weight} kg</strong> · {fmtShort(hover.date)}
+          {entries.length >= 4 ? (
+            <span className="chart-tooltip-sub">media 7 d: {average[hoverIdx].mean.toFixed(1)} kg</span>
+          ) : null}
         </div>
+      ) : null}
+
+      {entries.length >= 4 ? (
+        <p className="chart-legend">
+          <span className="legend-line solid" /> peso
+          <span className="legend-line dashed" /> promedio 7 días
+        </p>
       ) : null}
     </div>
   );

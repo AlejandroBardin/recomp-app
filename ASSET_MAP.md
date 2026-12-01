@@ -11,6 +11,30 @@ automáticamente: si un archivo no existe, usa el héroe SVG de placeholder.
 No hay que tocar código para agregar un render — solo soltar el archivo con
 el nombre correcto.
 
+> **El repo no incluye renders personales.** El avatar por defecto es el héroe
+> SVG neutro, que igual evoluciona con el progreso. Si agregás tus propios PNG,
+> corré `cd frontend && npm run avatar:manifest` para regenerar
+> `frontend/public/avatar/manifest.json` y commiteá ambos. Nunca subas fotos de
+> una persona real.
+
+## Índice de renders (`manifest.json`)
+
+El componente `Avatar.jsx` pide una sola vez `/avatar/manifest.json` y elige el
+tier más alto disponible que no supere el que corresponde. Con el manifest
+vacío no hay requests 404: se dibuja el SVG.
+
+```json
+{
+  "bodies": [0, 1, 2],
+  "gear": [1, 2],
+  "spirit": [1],
+  "accessories": ["agua", "cama"]
+}
+```
+
+El script `scripts/avatar-manifest.mjs` lo genera leyendo los nombres de archivo
+de la carpeta. Es la única fuente de verdad de qué capas existen.
+
 ## Especificación técnica (todas las capas)
 
 - **Formato:** PNG con fondo transparente.
@@ -96,9 +120,9 @@ usa la `key` de cada misión:
 ## Fases de generación sugeridas
 
 1. **Fase 1 — La imagen inicial:** `body-00.png` + `gear-1.png`. Con esto ya
-   se ve al Pordiosero completo. *(Tu primera imagen base va acá: si es un
-   render completo con ropa incluida, guardala como `body-00.png` y generá el
-   resto de cuerpos a partir de ella.)*
+   se ve al Pordiosero completo. *(Si tu primera imagen es un render completo
+   con ropa incluida, guardala como `body-00.png` y generá el resto de cuerpos
+   a partir de ella. Después corré `npm run avatar:manifest`.)*
 2. **Fase 2 — Cuerpos iniciales:** `body-01` a `body-05` (la bajada de peso
    rápida del principio, para ver cambios pronto).
 3. **Fase 3 — Elementos diarios:** `spirit-01` (rosario) y los primeros

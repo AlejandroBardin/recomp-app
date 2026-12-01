@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Today from './views/Today.jsx';
 import Exercises from './views/Exercises.jsx';
 import Foods from './views/Foods.jsx';
@@ -43,12 +43,30 @@ const TABS = [
   { id: 'progreso', label: 'Progreso', View: Progress }
 ];
 
+const tabFromHash = () => {
+  const candidate = window.location.hash.replace(/^#\/?/, '');
+  return TABS.some((item) => item.id === candidate) ? candidate : 'hoy';
+};
+
 export default function App() {
-  const [tab, setTab] = useState('hoy');
+  // La pestaña vive en el hash (#/heroe) para que se pueda linkear, instalar
+  // como shortcut de la PWA y sobrevivir a un refresh.
+  const [tab, setTab] = useState(tabFromHash);
   const [sos, setSos] = useState(false);
   // sube al cerrar el SOS: remonta la vista activa para que refresque su data
   const [sosSeq, setSosSeq] = useState(0);
   const { View } = TABS.find((t) => t.id === tab);
+
+  useEffect(() => {
+    const onHashChange = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const target = `#/${tab}`;
+    if (window.location.hash !== target) window.history.replaceState(null, '', target);
+  }, [tab]);
 
   const closeSos = () => {
     setSos(false);
@@ -60,14 +78,21 @@ export default function App() {
       <main className="content">
         <View key={`${tab}-${sosSeq}`} />
       </main>
-      <button className="sos-btn" onClick={() => setSos(true)}>SOS</button>
+      <button
+        className="sos-btn"
+        onClick={() => setSos(true)}
+        aria-label="Abrir centro de ansiedad"
+      >
+        SOS
+      </button>
       {sos && <AnxietyFlow onClose={closeSos} />}
-      <nav className="bottom-nav">
+      <nav className="bottom-nav" aria-label="Navegación principal">
         {TABS.map((t) => (
           <button
             key={t.id}
             className={`nav-btn ${tab === t.id ? 'active' : ''}`}
             onClick={() => setTab(t.id)}
+            aria-current={tab === t.id ? 'page' : undefined}
           >
             {ICONS[t.id]}
             <span>{t.label}</span>

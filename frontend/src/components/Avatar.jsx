@@ -5,10 +5,30 @@ import { useEffect, useState } from 'react';
 //   gear-1.png  … gear-6.png       (equipo, según XP de trabajo)
 //   spirit-01.png … spirit-10.png  (espíritu, según XP de oración)
 //   acc-<key>.png                  (accesorios de misiones del día)
-// Si el cuerpo base no existe todavía, dibuja un héroe SVG de placeholder
-// que igual evoluciona: adelgaza, mejora su ropa y gana aura y alas.
+//
+// Los renders son opcionales y personales: el repo no incluye ninguno. Para
+// usarlos, dejá los PNG en frontend/public/avatar/ y regenerá el índice con
+// `npm run avatar:manifest` (ver ASSET_MAP.md). Sin renders, se dibuja un
+// héroe SVG neutro que igual evoluciona con el progreso.
 
 const pad2 = (n) => String(n).padStart(2, '0');
+
+// Se pide una sola vez por sesión; si el archivo no existe, placeholder.
+let manifestPromise = null;
+function loadManifest() {
+  if (!manifestPromise) {
+    manifestPromise = fetch('/avatar/manifest.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+  }
+  return manifestPromise;
+}
+
+// Tier disponible más alto que no se pase del pedido (body-02 → body-01 → …).
+function pickTier(available, wanted) {
+  const tiers = (available || []).filter((tier) => Number.isInteger(tier) && tier <= wanted);
+  return tiers.length ? Math.max(...tiers) : null;
+}
 
 // Colores de ropa por tier de equipo: harapos → lino → cuero → cuero
 // reforzado → acero → oro celestial.
@@ -16,11 +36,12 @@ const GEAR_COLORS = ['#7a6a55', '#a89a80', '#8a6844', '#6e552f', '#8f9dad', '#e3
 const GEAR_DARK = ['#5d5142', '#8a7d66', '#6d5236', '#54401f', '#6f7d8d', '#c19a2b'];
 
 function PlaceholderHero({ body, spirit, gear }) {
-  const belly = 46 - body; // 46 (tier 0) → 26 (tier 20)
-  const shoulder = 25 + body * 0.65; // hombros más anchos al progresar
+  const belly = 40 - body * 0.7; // 40 (tier 0) → 26 (tier 20)
+  const shoulder = 29 + body * 0.55; // hombros más anchos al progresar
   const cloth = GEAR_COLORS[Math.max(0, gear - 1)];
   const dark = GEAR_DARK[Math.max(0, gear - 1)];
   const auraOpacity = spirit >= 3 ? 0.12 + spirit * 0.05 : 0;
+  const skin = '#e0b48f';
   const cx = 110;
 
   return (
@@ -52,30 +73,59 @@ function PlaceholderHero({ body, spirit, gear }) {
         <ellipse cx={cx} cy="24" rx="22" ry="6" fill="none" stroke="#ffd75e" strokeWidth={spirit >= 10 ? 4 : 2.5} opacity="0.9" />
       )}
 
-      {/* cabeza */}
-      <circle cx={cx} cy="52" r="20" fill="#d9b48f" />
-      {/* barba descuidada en tiers bajos */}
-      {body < 6 && <path d={`M${cx - 12} 58 Q ${cx} 78 ${cx + 12} 58 Q ${cx} 68 ${cx - 12} 58`} fill="#6b5744" />}
-      {/* pelo */}
-      <path d={`M${cx - 18} 46 Q ${cx} ${body < 6 ? 24 : 28} ${cx + 18} 46 Q ${cx} ${body < 6 ? 34 : 38} ${cx - 18} 46`} fill="#4a3b2c" />
+      {/* sombra en el piso */}
+      <ellipse cx={cx} cy="252" rx="42" ry="6" fill="#000" opacity="0.08" />
 
-      {/* brazos */}
-      <line x1={cx - shoulder} y1="92" x2={cx - belly - 10} y2="150" stroke={cloth} strokeWidth="13" strokeLinecap="round" />
-      <line x1={cx + shoulder} y1="92" x2={cx + belly + 10} y2="150" stroke={cloth} strokeWidth="13" strokeLinecap="round" />
-      <circle cx={cx - belly - 10} cy="152" r="7" fill="#d9b48f" />
-      <circle cx={cx + belly + 10} cy="152" r="7" fill="#d9b48f" />
+      {/* brazos (detrás del torso) */}
+      <line x1={cx - shoulder} y1="94" x2={cx - belly - 6} y2="150" stroke={cloth} strokeWidth="12" strokeLinecap="round" />
+      <line x1={cx + shoulder} y1="94" x2={cx + belly + 6} y2="150" stroke={cloth} strokeWidth="12" strokeLinecap="round" />
+      <circle cx={cx - belly - 6} cy="153" r="6.5" fill={skin} />
+      <circle cx={cx + belly + 6} cy="153" r="6.5" fill={skin} />
+
+      {/* cuello */}
+      <rect x={cx - 7} y="70" width="14" height="12" rx="5" fill={skin} />
+
+      {/* cabeza */}
+      <circle cx={cx} cy="54" r="19" fill={skin} />
+      <circle cx={cx - 19} cy="56" r="4" fill={skin} />
+      <circle cx={cx + 19} cy="56" r="4" fill={skin} />
+
+      {/* pelo y barba: más prolijos a medida que sube el tier */}
+      <path
+        d={`M${cx - 19} 54 A 19 19 0 0 1 ${cx + 19} 54 L ${cx + 19} ${body < 6 ? 47 : 45} Q ${cx} ${body < 6 ? 30 : 32} ${cx - 19} ${body < 6 ? 47 : 45} Z`}
+        fill="#4a3b2c"
+      />
+      {/* mechón rebelde en tiers bajos */}
+      {body < 6 && (
+        <path d={`M${cx + 10} ${body < 6 ? 39 : 41} q 7 -5 11 1`} fill="none" stroke="#4a3b2c" strokeWidth="3" strokeLinecap="round" />
+      )}
+      {body < 6 && (
+        <path d={`M${cx - 13} 60 Q ${cx} 80 ${cx + 13} 60 Q ${cx} 70 ${cx - 13} 60`} fill="#6b5744" opacity="0.85" />
+      )}
+
+      {/* ojos y boca */}
+      <circle cx={cx - 6} cy="55" r="2" fill="#3b2f26" />
+      <circle cx={cx + 6} cy="55" r="2" fill="#3b2f26" />
+      <path
+        d={`M${cx - 5} 64 Q ${cx} ${body < 8 ? 67 : 69} ${cx + 5} 64`}
+        fill="none"
+        stroke="#8a5a45"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
 
       {/* torso: la panza se reduce con cada tier de cuerpo */}
-      <rect x={cx - shoulder} y="80" width={shoulder * 2} height="24" rx="12" fill={cloth} />
-      <ellipse cx={cx} cy="130" rx={belly} ry="46" fill={cloth} />
+      <rect x={cx - shoulder} y="80" width={shoulder * 2} height="26" rx="13" fill={cloth} />
+      <ellipse cx={cx} cy="132" rx={belly} ry="45" fill={cloth} />
+      <ellipse cx={cx} cy="140" rx={belly * 0.62} ry="30" fill={dark} opacity="0.22" />
       {/* cinturón desde tier 2 de equipo */}
-      {gear >= 2 && <rect x={cx - belly + 4} y="158" width={belly * 2 - 8} height="9" rx="4" fill={dark} />}
+      {gear >= 2 && <rect x={cx - belly + 4} y="160" width={belly * 2 - 8} height="9" rx="4" fill={dark} />}
 
       {/* piernas */}
-      <rect x={cx - 20} y="172" width="15" height="62" rx="7" fill={dark} />
-      <rect x={cx + 5} y="172" width="15" height="62" rx="7" fill={dark} />
-      <ellipse cx={cx - 12} cy="240" rx="13" ry="7" fill="#3b342b" />
-      <ellipse cx={cx + 13} cy="240" rx="13" ry="7" fill="#3b342b" />
+      <rect x={cx - 21} y="174" width="16" height="62" rx="8" fill={dark} />
+      <rect x={cx + 5} y="174" width="16" height="62" rx="8" fill={dark} />
+      <ellipse cx={cx - 13} cy="242" rx="14" ry="7" fill="#3b342b" />
+      <ellipse cx={cx + 13} cy="242" rx="14" ry="7" fill="#3b342b" />
 
       {/* espada desde tier 4, escudo desde tier 5 */}
       {gear >= 4 && (
@@ -95,27 +145,22 @@ function PlaceholderHero({ body, spirit, gear }) {
 }
 
 export default function Avatar({ body = 0, spirit = 0, gear = 1, accessories = [] }) {
-  const [missing, setMissing] = useState({});
-  // Si el render exacto del tier no existe todavía, se usa el más cercano
-  // hacia abajo (body-02 → body-01 → body-00). Sin ninguno, placeholder SVG.
-  const [bodyTier, setBodyTier] = useState(body);
+  // undefined = cargando, null = sin manifest (placeholder), objeto = capas
+  const [manifest, setManifest] = useState(undefined);
+
   useEffect(() => {
-    setMissing({});
-    setBodyTier(body);
-  }, [body, spirit, gear]);
+    let alive = true;
+    loadManifest().then((loaded) => {
+      if (alive) setManifest(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  const layer = (src, key, alt = '') =>
-    missing[key] ? null : (
-      <img
-        key={key}
-        className="avatar-layer"
-        src={src}
-        alt={alt}
-        onError={() => setMissing((m) => ({ ...m, [key]: true }))}
-      />
-    );
-
-  const hasRealBody = bodyTier >= 0;
+  const bodyTier = manifest ? pickTier(manifest.bodies, body) : null;
+  const hasRealBody = bodyTier != null;
+  const has = (list, value) => Array.isArray(list) && list.includes(value);
 
   return (
     <div className={`avatar-box ${spirit >= 3 ? 'glowing' : ''}`}>
@@ -124,13 +169,22 @@ export default function Avatar({ body = 0, spirit = 0, gear = 1, accessories = [
         <img
           className="avatar-layer"
           src={`/avatar/body-${pad2(bodyTier)}.png`}
-          alt="Cuerpo"
-          onError={() => setBodyTier((t) => t - 1)}
+          alt="Cuerpo del héroe"
+          decoding="async"
         />
       )}
-      {hasRealBody && layer(`/avatar/gear-${gear}.png`, `gear-${gear}`)}
-      {hasRealBody && spirit > 0 && layer(`/avatar/spirit-${pad2(spirit)}.png`, `spirit-${spirit}`)}
-      {hasRealBody && accessories.map((key) => layer(`/avatar/acc-${key}.png`, `acc-${key}`))}
+      {hasRealBody && has(manifest.gear, gear) && (
+        <img className="avatar-layer" src={`/avatar/gear-${gear}.png`} alt="" decoding="async" />
+      )}
+      {hasRealBody && spirit > 0 && has(manifest.spirit, spirit) && (
+        <img className="avatar-layer" src={`/avatar/spirit-${pad2(spirit)}.png`} alt="" decoding="async" />
+      )}
+      {hasRealBody &&
+        accessories
+          .filter((key) => has(manifest.accessories, key))
+          .map((key) => (
+            <img key={key} className="avatar-layer" src={`/avatar/acc-${key}.png`} alt="" decoding="async" />
+          ))}
     </div>
   );
 }
