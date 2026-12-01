@@ -9,10 +9,19 @@ const {
 } = require('./gamify');
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
+app.use(express.json({ limit: '2mb' }));
 
 const PORT = process.env.PORT || 3001;
+
+// Error con status HTTP y mensaje apto para el cliente.
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  err.expose = true;
+  return err;
+}
 
 const todayStr = () => {
   const d = new Date();
@@ -523,6 +532,130 @@ app.get('/api/character', (req, res) => {
 // Healthcheck de kamal-proxy
 app.get('/up', (req, res) => res.send('OK'));
 
+// ---------- Export / import de todos los datos ----------
+// Formato estable y versionado: sirve para backup, para migrar de servidor y
+// para que cualquiera pueda llevarse sus datos (la app es local-first).
+const EXPORT_FORMAT = 'recomp-export';
+const EXPORT_VERSION = 1;
+const MAX_IMPORT_ROWS = 100000;
+
+// Orden de tablas: padres antes que hijos al insertar, al revés al borrar.
+const EXPORT_TABLES = [
+  'profile', 'exercises', 'exercise_logs', 'food_entries', 'frequent_foods',
+  'weight_entries', 'habits', 'habit_logs', 'anxiety_episodes', 'xp_events'
+];
+
+// Columnas explícitas: un import nunca escribe columnas arbitrarias.
+const IMPORT_COLUMNS = {
+  profile: ['id', 'height_cm', 'age', 'sex', 'activity', 'goal_weight', 'rate_pct'],
+  exercises: ['id', 'name', 'type', 'met', 'unit', 'active'],
+  exercise_logs: ['id', 'date', 'exercise_id', 'exercise_name', 'sets', 'reps', 'minutes', 'calories', 'created_at'],
+  food_entries: ['id', 'date', 'time', 'name', 'calories', 'impulsive', 'created_at'],
+  frequent_foods: ['id', 'name', 'calories', 'times_used', 'last_used'],
+  weight_entries: ['id', 'date', 'weight'],
+  habits: ['id', 'key', 'pillar', 'name', 'xp', 'sort', 'active'],
+  habit_logs: ['id', 'date', 'habit_id', 'created_at'],
+  anxiety_episodes: ['id', 'date', 'time', 'intensity', 'cause', 'action', 'resisted', 'created_at'],
+  xp_events: ['id', 'date', 'pillar', 'amount', 'source', 'ref_id', 'note', 'created_at']
+};
+
+function normalizeImportValue(value, table, column) {
+  if (value === undefined || value === null) return null;
+  const type = typeof value;
+  if (type === 'object' || type === 'function' || type === 'symbol') {
+    throw httpError(400, `Valor inválido en ${table}.${column}`);
+  }
+  if (type === 'boolean') return value ? 1 : 0;
+  return value;
+}
+
+app.get('/api/export', (req, res) => {
+  const data = {};
+  for (const table of EXPORT_TABLES) {
+    data[table] = db.prepare(`SELECT * FROM ${table}`).all();
+  }
+  const payload = {
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    app: 'recomp',
+    data
+  };
+  const stamp = todayStr();
+  res.setHeader('Content-Disposition', `attachment; filename="recomp-${stamp}.json"`);
+  res.json(payload);
+});
+
+app.post('/api/import', (req, res, next) => {
+  try {
+    const payload = req.body;
+    if (req.query.mode !== 'replace' && payload?.mode !== 'replace') {
+      throw httpError(400, 'Modo requerido: replace');
+    }
+    if (!payload || payload.format !== EXPORT_FORMAT) {
+      throw httpError(400, `Formato inválido (se esperaba ${EXPORT_FORMAT})`);
+    }
+    if (payload.version !== EXPORT_VERSION) {
+      throw httpError(400, `Versión de export no soportada: ${payload.version}`);
+    }
+    const data = payload.data;
+    if (!data || typeof data !== 'object') {
+      throw httpError(400, 'Falta el objeto data');
+    }
+
+    let total = 0;
+    for (const table of EXPORT_TABLES) {
+      const rows = data[table] ?? [];
+      if (!Array.isArray(rows)) throw httpError(400, `data.${table} debe ser un array`);
+      total += rows.length;
+    }
+    if (total > MAX_IMPORT_ROWS) {
+      throw httpError(400, `El archivo excede el máximo de ${MAX_IMPORT_ROWS} filas`);
+    }
+
+    const counts = db.transaction(() => {
+      for (const table of [...EXPORT_TABLES].reverse()) {
+        db.prepare(`DELETE FROM ${table}`).run();
+      }
+      const result = {};
+      for (const table of EXPORT_TABLES) {
+        const rows = data[table] ?? [];
+        const columns = IMPORT_COLUMNS[table];
+        const insert = db.prepare(
+          `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
+        );
+        for (const row of rows) {
+          if (!row || typeof row !== 'object' || Array.isArray(row)) {
+            throw httpError(400, `Fila inválida en data.${table}`);
+          }
+          insert.run(...columns.map((column) => normalizeImportValue(row[column], table, column)));
+        }
+        result[table] = rows.length;
+      }
+      return result;
+    })();
+
+    res.json({ ok: true, importedAt: new Date().toISOString(), counts });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- 404 de API y manejo de errores ----------
+app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint no encontrado' }));
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  // Una violación de constraint (por ejemplo un export corrupto) es un error
+  // del cliente, no del servidor.
+  const constraint = typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT');
+  const status = Number(err.status) || (constraint ? 400 : 500);
+  if (status >= 500) console.error(err);
+  res.status(status).json({
+    error: status >= 500 ? 'Error interno' : err.message || 'Datos inválidos'
+  });
+});
+
 // ---------- Frontend estático (build de producción / Docker) ----------
 const distPath = path.join(__dirname, '..', '..', 'frontend', 'dist');
 if (fs.existsSync(distPath)) {
@@ -530,6 +663,20 @@ if (fs.existsSync(distPath)) {
   app.get('*', (req, res) => res.sendFile(path.join(distPath, 'index.html')));
 }
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Backend corriendo en http://localhost:${PORT}`);
 });
+
+// Cierre limpio: deja terminar los requests en curso y cierra SQLite.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    server.close(() => {
+      try {
+        db.close();
+      } catch {
+        /* la DB ya estaba cerrada */
+      }
+      process.exit(0);
+    });
+  });
+}
